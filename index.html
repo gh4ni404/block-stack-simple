@@ -1,0 +1,832 @@
+<!doctype html>
+<html lang="id" class="h-full">
+ <head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Stack Master Game</title>
+  <style>
+    body {
+      box-sizing: border-box;
+      margin: 0;
+      padding: 0;
+      font-family: 'Arial', sans-serif;
+      overflow: hidden;
+      background-color: #1a1a2e;
+      color: #ffffff;
+    }
+    
+    * {
+      box-sizing: border-box;
+    }
+
+    .game-wrapper {
+      width: 100%;
+      height: 100vh;
+      display: flex;
+      flex-direction: column;
+      position: relative;
+    }
+
+    .game-header {
+      padding: 20px;
+      text-align: center;
+      z-index: 10;
+    }
+
+    .game-title {
+      font-size: 36px;
+      font-weight: bold;
+      margin: 0 0 10px 0;
+    }
+
+    .stats-container {
+      display: flex;
+      justify-content: center;
+      gap: 30px;
+      margin-top: 10px;
+    }
+
+    .stat-item {
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+    }
+
+    .stat-label {
+      font-size: 14px;
+      opacity: 0.8;
+      margin-bottom: 5px;
+    }
+
+    .stat-value {
+      font-size: 24px;
+      font-weight: bold;
+    }
+
+    .game-canvas {
+      flex: 1;
+      position: relative;
+      overflow: hidden;
+      background-color: #0f0f1a;
+    }
+
+    .ground {
+      position: absolute;
+      bottom: 0;
+      left: 0;
+      right: 0;
+      height: 40px;
+      background-color: #16213e;
+      border-top: 3px solid #0f3460;
+    }
+
+    .block {
+      position: absolute;
+      transition: top 0.3s ease-out;
+      border: 2px solid rgba(0,0,0,0.2);
+      cursor: pointer;
+    }
+
+    .block.locked {
+      box-shadow: 0 0 15px rgba(255, 215, 0, 0.6);
+      border-color: rgba(255, 215, 0, 0.8);
+    }
+
+    .block.wobbling {
+      animation: wobble 0.3s ease-in-out;
+    }
+
+    @keyframes wobble {
+      0%, 100% { transform: rotate(0deg); }
+      25% { transform: rotate(-2deg); }
+      75% { transform: rotate(2deg); }
+    }
+
+    .dropping-block {
+      position: absolute;
+      border: 2px solid rgba(0,0,0,0.3);
+      pointer-events: none;
+      display: none;
+    }
+
+    .game-controls {
+      padding: 20px;
+      display: flex;
+      flex-direction: column;
+      gap: 15px;
+      align-items: center;
+    }
+
+    .instruction-text {
+      font-size: 16px;
+      text-align: center;
+      margin-bottom: 5px;
+    }
+
+    .btn {
+      padding: 12px 30px;
+      border: none;
+      border-radius: 8px;
+      font-size: 18px;
+      font-weight: bold;
+      cursor: pointer;
+      transition: all 0.2s;
+    }
+
+    .btn:hover {
+      transform: scale(1.05);
+    }
+
+    .btn:active {
+      transform: scale(0.95);
+    }
+
+    .btn-primary {
+      background-color: #0f3460;
+      color: white;
+      box-shadow: 0 4px 6px rgba(0,0,0,0.1);
+    }
+
+    .btn-secondary {
+      background-color: #e94560;
+      color: white;
+    }
+
+    .game-over-overlay {
+      position: absolute;
+      top: 0;
+      left: 0;
+      right: 0;
+      bottom: 0;
+      display: none;
+      justify-content: center;
+      align-items: center;
+      z-index: 100;
+      background-color: rgba(26, 26, 46, 0.8);
+      backdrop-filter: blur(5px);
+    }
+
+    .game-over-overlay.active {
+      display: flex;
+    }
+
+    .game-over-panel {
+      padding: 40px;
+      border-radius: 16px;
+      text-align: center;
+      background-color: #16213e;
+      box-shadow: 0 10px 40px rgba(0,0,0,0.3);
+      max-width: 400px;
+      width: 90%;
+    }
+
+    .game-over-title {
+      font-size: 32px;
+      font-weight: bold;
+      margin-bottom: 20px;
+    }
+
+    .final-stats {
+      margin: 20px 0;
+      padding: 20px;
+      border-radius: 8px;
+      background-color: #1a1a2e;
+    }
+
+    .final-stat {
+      display: flex;
+      justify-content: space-between;
+      margin: 10px 0;
+      font-size: 18px;
+    }
+
+    .player-name-input {
+      width: 100%;
+      padding: 12px;
+      border: 2px solid #0f3460;
+      border-radius: 8px;
+      font-size: 16px;
+      margin: 15px 0;
+      background-color: #1a1a2e;
+      color: white;
+    }
+
+    .leaderboard {
+      margin-top: 20px;
+      padding: 20px;
+      border-radius: 8px;
+      background-color: #1a1a2e;
+      max-height: 300px;
+      overflow-y: auto;
+    }
+
+    .leaderboard-title {
+      font-size: 24px;
+      font-weight: bold;
+      margin-bottom: 15px;
+    }
+
+    .leaderboard-entry {
+      display: flex;
+      justify-content: space-between;
+      padding: 10px;
+      margin: 5px 0;
+      border-radius: 6px;
+      font-size: 14px;
+      background-color: #16213e;
+    }
+
+    .leaderboard-rank {
+      font-weight: bold;
+      margin-right: 10px;
+    }
+
+    .loading-indicator {
+      display: none;
+      padding: 8px 16px;
+      border-radius: 4px;
+      font-size: 14px;
+      margin-top: 10px;
+      background-color: #0f3460;
+      color: white;
+    }
+
+    .loading-indicator.active {
+      display: inline-block;
+    }
+
+    .settings-panel {
+      position: absolute;
+      top: 20px;
+      right: 20px;
+      z-index: 20;
+    }
+
+    .settings-btn {
+      background-color: #16213e;
+      color: white;
+      border: none;
+      border-radius: 50%;
+      width: 40px;
+      height: 40px;
+      font-size: 20px;
+      cursor: pointer;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+    }
+
+    .settings-menu {
+      position: absolute;
+      top: 50px;
+      right: 0;
+      background-color: #16213e;
+      border-radius: 8px;
+      padding: 15px;
+      min-width: 200px;
+      box-shadow: 0 5px 15px rgba(0,0,0,0.3);
+      display: none;
+    }
+
+    .settings-menu.active {
+      display: block;
+    }
+
+    .settings-option {
+      margin: 10px 0;
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+    }
+
+    .settings-option label {
+      margin-right: 10px;
+    }
+
+    .color-picker {
+      width: 30px;
+      height: 30px;
+      border-radius: 4px;
+      border: 2px solid white;
+      cursor: pointer;
+    }
+
+    .range-slider {
+      width: 100px;
+    }
+  </style>
+ </head>
+ <body class="h-full">
+  <div class="game-wrapper" id="gameWrapper">
+   <div class="settings-panel">
+    <button class="settings-btn" id="settingsBtn">⚙️</button>
+    <div class="settings-menu" id="settingsMenu">
+      <div class="settings-option">
+        <label>Warna Latar:</label>
+        <input type="color" class="color-picker" id="bgColorPicker" value="#1a1a2e">
+      </div>
+      <div class="settings-option">
+        <label>Warna Blok:</label>
+        <input type="color" class="color-picker" id="blockColorPicker" value="#0f3460">
+      </div>
+      <div class="settings-option">
+        <label>Ukuran Font:</label>
+        <input type="range" class="range-slider" id="fontSizeSlider" min="12" max="24" value="16">
+      </div>
+    </div>
+   </div>
+   
+   <div class="game-header" id="gameHeader">
+    <h1 class="game-title" id="gameTitle">Stack Master</h1>
+    <div class="stats-container">
+     <div class="stat-item">
+      <div class="stat-label">
+       Tinggi
+      </div>
+      <div class="stat-value" id="heightValue">
+       0
+      </div>
+     </div>
+     <div class="stat-item">
+      <div class="stat-label">
+       Bonus
+      </div>
+      <div class="stat-value" id="bonusValue">
+       0
+      </div>
+     </div>
+     <div class="stat-item">
+      <div class="stat-label">
+       Skor Total
+      </div>
+      <div class="stat-value" id="totalScore">
+       0
+      </div>
+     </div>
+    </div>
+   </div>
+   <div class="game-canvas" id="gameCanvas">
+    <div class="ground" id="ground"></div>
+    <div class="dropping-block" id="droppingBlock"></div>
+   </div>
+   <div class="game-controls">
+    <p class="instruction-text" id="instructionText">Klik untuk menjatuhkan balok dan tumpuk setinggi mungkin!</p>
+    <button class="btn btn-primary" id="dropButton">Jatuhkan Balok</button> 
+    <button class="btn btn-secondary" id="resetButton" style="display: none;">Main Lagi</button>
+   </div>
+   <div class="game-over-overlay" id="gameOverOverlay">
+    <div class="game-over-panel" id="gameOverPanel">
+     <div class="game-over-title">
+      Game Over!
+     </div>
+     <div class="final-stats" id="finalStats">
+      <div class="final-stat"><span>Tinggi:</span> <span id="finalHeight">0</span></div>
+      <div class="final-stat"><span>Bonus Stabilitas:</span> <span id="finalBonus">0</span></div>
+      <div class="final-stat"><span><strong>Skor Total:</strong></span> <span id="finalTotalScore"><strong>0</strong></span></div>
+     </div>
+     <input type="text" class="player-name-input" id="playerNameInput" placeholder="Masukkan nama Anda"> 
+     <button class="btn btn-primary" id="saveScoreButton">Simpan Skor</button>
+     <div class="loading-indicator" id="loadingIndicator">
+      Menyimpan...
+     </div>
+     <div class="leaderboard" id="leaderboard">
+      <div class="leaderboard-title">
+       Papan Peringkat
+      </div>
+      <div id="leaderboardEntries"></div>
+     </div>
+     <button class="btn btn-secondary" id="playAgainButton">Main Lagi</button>
+    </div>
+   </div>
+  </div>
+  <script>
+    // Default configuration
+    const defaultConfig = {
+      game_title: "Stack Master",
+      instruction_text: "Klik untuk menjatuhkan balok dan tumpuk setinggi mungkin!",
+      background_color: "#1a1a2e",
+      surface_color: "#16213e",
+      text_color: "#ffffff",
+      primary_action_color: "#0f3460",
+      secondary_action_color: "#e94560",
+      font_family: "Arial",
+      font_size: 16
+    };
+
+    // Game state
+    let gameState = {
+      blocks: [],
+      currentHeight: 0,
+      stabilityBonus: 0,
+      totalScore: 0,
+      isGameOver: false,
+      droppingBlock: null,
+      dropSpeed: 1.5,
+      blockWidth: 80,
+      blockHeight: 30,
+      canvasHeight: 0,
+      leaderboardData: []
+    };
+
+    // Colors for blocks
+    const blockColors = ['#FF6B6B', '#4ECDC4', '#45B7D1', '#FFA07A', '#98D8C8', '#F7DC6F', '#BB8FCE'];
+    const shapes = ['rectangle', 'square', 'wide'];
+
+    // Initialize game
+    function initGame() {
+      const canvas = document.getElementById('gameCanvas');
+      gameState.canvasHeight = canvas.clientHeight;
+      gameState.blocks = [];
+      gameState.currentHeight = 0;
+      gameState.stabilityBonus = 0;
+      gameState.totalScore = 0;
+      gameState.isGameOver = false;
+      
+      document.getElementById('gameCanvas').innerHTML = '<div class="ground" id="ground"></div><div class="dropping-block" id="droppingBlock"></div>';
+      
+      updateUI();
+      startNewBlock();
+      loadLeaderboard();
+      
+      // Hide game over overlay
+      document.getElementById('gameOverOverlay').classList.remove('active');
+    }
+
+    // Get block dimensions based on shape
+    function getBlockDimensions(shape) {
+      switch(shape) {
+        case 'square':
+          return { width: 50, height: 50 };
+        case 'wide':
+          return { width: 120, height: 25 };
+        default:
+          return { width: 80, height: 30 };
+      }
+    }
+
+    // Start a new block
+    function startNewBlock() {
+      if (gameState.isGameOver) return;
+
+      const shape = shapes[Math.floor(Math.random() * shapes.length)];
+      const dimensions = getBlockDimensions(shape);
+      const color = blockColors[Math.floor(Math.random() * blockColors.length)];
+      
+      const startX = 50;
+      const speedMultiplier = 1 + (gameState.blocks.length * 0.15);
+      const baseSpeed = 2;
+      
+      gameState.droppingBlock = {
+        x: startX,
+        y: 50,
+        width: dimensions.width,
+        height: dimensions.height,
+        color: color,
+        rotation: 0,
+        velocityX: baseSpeed * speedMultiplier,
+        velocityY: 0,
+        isDropping: false,
+        direction: 1
+      };
+
+      const droppingBlock = document.getElementById('droppingBlock');
+      droppingBlock.style.display = 'block';
+      droppingBlock.style.width = dimensions.width + 'px';
+      droppingBlock.style.height = dimensions.height + 'px';
+      droppingBlock.style.backgroundColor = color;
+      droppingBlock.style.left = gameState.droppingBlock.x + 'px';
+      droppingBlock.style.top = gameState.droppingBlock.y + 'px';
+      droppingBlock.style.transform = 'rotate(0deg)';
+      
+      animateSwing();
+    }
+
+    // Animate block swinging
+    function animateSwing() {
+      if (!gameState.droppingBlock || gameState.isGameOver) return;
+
+      const block = gameState.droppingBlock;
+      
+      if (!block.isDropping) {
+        block.x += block.velocityX * block.direction;
+
+        if (block.x <= 0) {
+          block.x = 0;
+          block.direction = 1;
+        }
+        if (block.x + block.width >= window.innerWidth) {
+          block.x = window.innerWidth - block.width;
+          block.direction = -1;
+        }
+
+        const droppingBlock = document.getElementById('droppingBlock');
+        droppingBlock.style.left = block.x + 'px';
+        droppingBlock.style.top = block.y + 'px';
+        
+        requestAnimationFrame(animateSwing);
+      } else {
+        animateDrop();
+      }
+    }
+
+    // Animate block dropping
+    function animateDrop() {
+      if (!gameState.droppingBlock || gameState.isGameOver) return;
+
+      const block = gameState.droppingBlock;
+      block.y += 4;
+
+      const droppingBlock = document.getElementById('droppingBlock');
+      droppingBlock.style.left = block.x + 'px';
+      droppingBlock.style.top = block.y + 'px';
+      droppingBlock.style.transform = 'rotate(0deg)';
+
+      const groundLevel = gameState.canvasHeight - 40;
+      const topBlockLevel = gameState.blocks.length > 0 
+        ? Math.min(...gameState.blocks.map(b => b.y)) 
+        : groundLevel;
+
+      if (block.y + block.height >= topBlockLevel) {
+        placeBlock();
+      } else {
+        requestAnimationFrame(animateDrop);
+      }
+    }
+
+    // Place block on stack
+    function placeBlock() {
+      if (!gameState.droppingBlock) return;
+
+      const block = gameState.droppingBlock;
+      const groundLevel = gameState.canvasHeight - 40;
+      
+      let finalY = groundLevel - block.height;
+      let isStable = true;
+      let isTouching = false;
+      
+      if (gameState.blocks.length > 0) {
+        const topBlock = gameState.blocks.reduce((top, b) => b.y < top.y ? b : top);
+        
+        const overlap = calculateOverlap(block, topBlock);
+        const alignment = Math.abs((block.x + block.width/2) - (topBlock.x + topBlock.width/2));
+        
+        if (overlap > 0) {
+          isTouching = true;
+          finalY = topBlock.y - block.height;
+          
+          if (overlap >= block.width * 0.3 && alignment < 50) {
+            isStable = true;
+          } else {
+            isStable = false;
+          }
+        } else {
+          endGame();
+          return;
+        }
+      }
+
+      block.y = finalY;
+      block.rotation = 0;
+      block.locked = isStable;
+      
+      if (isStable) {
+        gameState.stabilityBonus += 50;
+      } else {
+        block.wobble = true;
+      }
+
+      gameState.blocks.push({...block});
+      gameState.currentHeight = gameState.blocks.length * 10;
+      gameState.totalScore = gameState.currentHeight + gameState.stabilityBonus;
+
+      const stackTopY = Math.min(...gameState.blocks.map(b => b.y));
+      const threshold = 150;
+      
+      if (stackTopY < threshold) {
+        const shiftAmount = 120;
+        gameState.blocks.forEach(b => {
+          b.y += shiftAmount;
+        });
+        renderBlocks();
+        updateUI();
+      } else {
+        renderBlocks();
+        updateUI();
+      }
+
+      document.getElementById('droppingBlock').style.display = 'none';
+      gameState.droppingBlock = null;
+
+      if (!gameState.isGameOver) {
+        setTimeout(() => startNewBlock(), 500);
+      }
+    }
+
+    // Calculate overlap between two blocks
+    function calculateOverlap(block1, block2) {
+      const left = Math.max(block1.x, block2.x);
+      const right = Math.min(block1.x + block1.width, block2.x + block2.width);
+      return Math.max(0, right - left);
+    }
+
+    // Render all blocks
+    function renderBlocks() {
+      const existingBlocks = document.querySelectorAll('.block');
+      existingBlocks.forEach(b => b.remove());
+
+      gameState.blocks.forEach((block, index) => {
+        const blockEl = document.createElement('div');
+        blockEl.className = 'block' + (block.locked ? ' locked' : '') + (block.wobble ? ' wobbling' : '');
+        blockEl.style.left = block.x + 'px';
+        blockEl.style.top = block.y + 'px';
+        blockEl.style.width = block.width + 'px';
+        blockEl.style.height = block.height + 'px';
+        blockEl.style.backgroundColor = block.color;
+        blockEl.style.transform = `rotate(${block.rotation}deg)`;
+        document.getElementById('gameCanvas').appendChild(blockEl);
+      });
+    }
+
+    // Update UI elements
+    function updateUI() {
+      document.getElementById('heightValue').textContent = gameState.currentHeight;
+      document.getElementById('bonusValue').textContent = gameState.stabilityBonus;
+      document.getElementById('totalScore').textContent = gameState.totalScore;
+    }
+
+    // End game
+    function endGame() {
+      gameState.isGameOver = true;
+      document.getElementById('dropButton').style.display = 'none';
+      document.getElementById('resetButton').style.display = 'inline-block';
+      
+      document.getElementById('finalHeight').textContent = gameState.currentHeight;
+      document.getElementById('finalBonus').textContent = gameState.stabilityBonus;
+      document.getElementById('finalTotalScore').textContent = gameState.totalScore;
+      
+      renderLeaderboard();
+      document.getElementById('gameOverOverlay').classList.add('active');
+    }
+
+    // Load leaderboard from localStorage
+    function loadLeaderboard() {
+      const savedLeaderboard = localStorage.getItem('stackMasterLeaderboard');
+      if (savedLeaderboard) {
+        try {
+          gameState.leaderboardData = JSON.parse(savedLeaderboard);
+        } catch (e) {
+          console.error("Error parsing leaderboard data:", e);
+          gameState.leaderboardData = [];
+        }
+      } else {
+        gameState.leaderboardData = [];
+      }
+    }
+
+    // Save leaderboard to localStorage
+    function saveLeaderboard() {
+      localStorage.setItem('stackMasterLeaderboard', JSON.stringify(gameState.leaderboardData));
+    }
+
+    // Render leaderboard
+    function renderLeaderboard() {
+      const entries = document.getElementById('leaderboardEntries');
+      entries.innerHTML = '';
+      
+      const sortedData = [...gameState.leaderboardData].sort((a, b) => b.score - a.score).slice(0, 10);
+      
+      if (sortedData.length === 0) {
+        entries.innerHTML = '<div style="text-align: center; padding: 20px; opacity: 0.7;">Belum ada skor tersimpan</div>';
+        return;
+      }
+      
+      sortedData.forEach((entry, index) => {
+        const entryEl = document.createElement('div');
+        entryEl.className = 'leaderboard-entry';
+        entryEl.innerHTML = `
+          <span><span class="leaderboard-rank">${index + 1}.</span>${entry.player_name}</span>
+          <span><strong>${entry.score}</strong></span>
+        `;
+        entries.appendChild(entryEl);
+      });
+    }
+
+    // Event Listeners
+    document.getElementById('dropButton').addEventListener('click', (e) => {
+      e.preventDefault();
+      if (gameState.droppingBlock && !gameState.isGameOver && !gameState.droppingBlock.isDropping) {
+        gameState.droppingBlock.isDropping = true;
+      }
+    });
+
+    document.getElementById('resetButton').addEventListener('click', (e) => {
+      e.preventDefault();
+      document.getElementById('resetButton').style.display = 'none';
+      document.getElementById('dropButton').style.display = 'inline-block';
+      initGame();
+    });
+
+    document.getElementById('playAgainButton').addEventListener('click', (e) => {
+      e.preventDefault();
+      document.getElementById('gameOverOverlay').classList.remove('active');
+      document.getElementById('playerNameInput').value = '';
+      document.getElementById('resetButton').style.display = 'none';
+      document.getElementById('dropButton').style.display = 'inline-block';
+      initGame();
+    });
+
+    document.getElementById('saveScoreButton').addEventListener('click', (e) => {
+      e.preventDefault();
+      const playerName = document.getElementById('playerNameInput').value.trim();
+      
+      if (!playerName) {
+        document.getElementById('playerNameInput').style.borderColor = '#e94560';
+        setTimeout(() => {
+          document.getElementById('playerNameInput').style.borderColor = '#0f3460';
+        }, 1000);
+        return;
+      }
+
+      document.getElementById('loadingIndicator').classList.add('active');
+      document.getElementById('saveScoreButton').disabled = true;
+
+      // Simulate saving with a timeout
+      setTimeout(() => {
+        const newEntry = {
+          player_name: playerName,
+          score: gameState.totalScore,
+          height: gameState.currentHeight,
+          stability_bonus: gameState.stabilityBonus,
+          timestamp: new Date().toISOString()
+        };
+
+        gameState.leaderboardData.push(newEntry);
+        saveLeaderboard();
+        
+        document.getElementById('loadingIndicator').classList.remove('active');
+        document.getElementById('saveScoreButton').disabled = false;
+        document.getElementById('playerNameInput').value = '';
+        document.getElementById('saveScoreButton').style.display = 'none';
+        
+        renderLeaderboard();
+      }, 500);
+    });
+
+    // Settings functionality
+    document.getElementById('settingsBtn').addEventListener('click', () => {
+      document.getElementById('settingsMenu').classList.toggle('active');
+    });
+
+    // Close settings when clicking outside
+    document.addEventListener('click', (e) => {
+      if (!e.target.closest('.settings-panel')) {
+        document.getElementById('settingsMenu').classList.remove('active');
+      }
+    });
+
+    // Color pickers
+    document.getElementById('bgColorPicker').addEventListener('input', (e) => {
+      document.body.style.backgroundColor = e.target.value;
+      document.getElementById('gameWrapper').style.backgroundColor = e.target.value;
+    });
+
+    document.getElementById('blockColorPicker').addEventListener('input', (e) => {
+      document.querySelector('.ground').style.backgroundColor = e.target.value;
+      document.getElementById('dropButton').style.backgroundColor = e.target.value;
+      document.getElementById('saveScoreButton').style.backgroundColor = e.target.value;
+    });
+
+    // Font size slider
+    document.getElementById('fontSizeSlider').addEventListener('input', (e) => {
+      const size = e.target.value;
+      document.documentElement.style.fontSize = size + 'px';
+    });
+
+    // Initialize on window load
+    window.addEventListener('load', () => {
+      initGame();
+      
+      // Resize handling
+      window.addEventListener('resize', () => {
+        const canvas = document.getElementById('gameCanvas');
+        gameState.canvasHeight = canvas.clientHeight;
+      });
+    });
+
+    // Keyboard controls
+    document.addEventListener('keydown', (e) => {
+      if (e.code === 'Space' || e.code === 'Enter') {
+        if (gameState.droppingBlock && !gameState.isGameOver && !gameState.droppingBlock.isDropping) {
+          gameState.droppingBlock.isDropping = true;
+          e.preventDefault();
+        }
+      }
+      
+      // R key to restart
+      if (e.code === 'KeyR' && gameState.isGameOver) {
+        document.getElementById('playAgainButton').click();
+      }
+    });
+  </script>
+ </body>
+</html>
